@@ -1,0 +1,332 @@
+{
+    "service handle": {
+        "prefix": "svc",
+        "body": [
+            "const ${1|Players,RunService,ReplicatedStorage,ReplicatedFirst,UserInputService,Workspace,SoundService,VirtualUser,ContextActionService,TextService,CoreGui,StarterGui,Camera,ContentProvider,HttpService|} = game : GetService'$1';"
+        ],
+        "description": "pin a service at the top of the file so every later use is a local read"
+    },
+    "fastcall builtins": {
+        "prefix": "builtins",
+        "body": [
+            "--[=[ fastcall builtins ]=]",
+            "",
+            "const tableClone   = table.clone;",
+            "const tableInsert  = table.insert;",
+            "const tableFind    = table.find;",
+            "const taskWait     = task.wait;",
+            "const mathClamp    = math.clamp;",
+            "const stringFormat = string.format;",
+            "const ${1:name}    = ${2:object}.${3:member};",
+            "${0}"
+        ],
+        "description": "alias every builtin a hot path touches so the lookup happens once"
+    },
+    "class": {
+        "prefix": "class",
+        "body": [
+            "const ${1:Name} = { };",
+            "      $1.__index = $1;",
+            "",
+            "      function $1.new( ${2:arg} )",
+            "          local self = setmetatable( { }, $1 );",
+            "                self.${3:field} = $2;",
+            "",
+            "          return self;",
+            "      end",
+            "",
+            "      function $1 : ${4:Method}( ${5:arg} )",
+            "          ${0}",
+            "      end",
+            "",
+            "return $1;"
+        ],
+        "description": "stateful object with the methods tucked under the name instead of a wall of functions"
+    },
+    "maid": {
+        "prefix": "maid",
+        "body": [
+            "const ${1:Maid} = { };",
+            "      $1.__index = $1;",
+            "",
+            "      function $1.new( )",
+            "          local self = setmetatable( { cleanups = { } }, $1 );",
+            "",
+            "          return self;",
+            "      end",
+            "",
+            "      function $1 : Give( cleanup )",
+            "          table.insert( self.cleanups, cleanup );",
+            "",
+            "          return cleanup;",
+            "      end",
+            "",
+            "      function $1 : DoCleaning( )",
+            "          for _, cleanup in ipairs( self.cleanups ) do",
+            "              if typeof( cleanup ) == 'RBXScriptConnection' then",
+            "                  cleanup : Disconnect( );",
+            "              elseif typeof( cleanup ) == 'Instance' then",
+            "                  cleanup : Destroy( );",
+            "              else",
+            "                  local release: ( ...any ) -> ...any = cleanup :: any;",
+            "                  release( );",
+            "              end",
+            "          end",
+            "",
+            "          self.cleanups = { };",
+            "      end",
+            "${0}"
+        ],
+        "description": "janitor so nothing stays connected after the script or the player is gone"
+    },
+    "namecall hook": {
+        "prefix": "hook",
+        "body": [
+            "local ${1:namecall}: ( ...any ) -> ...any;",
+            "$1 = hookmetamethod( game, '__namecall', newcclosure( function( self, ... )",
+            "    if checkcaller( ) then",
+            "        return $1( self, ... );",
+            "    end",
+            "",
+            "    local method = getnamecallmethod( );",
+            "",
+            "    if method ~= '${2:FireServer}' then",
+            "        return $1( self, ... );",
+            "    end",
+            "",
+            "    ${0}",
+            "end ) );"
+        ],
+        "description": "__namecall hook that stays invisible to the game and forwards everything it does not own"
+    },
+    "function hook": {
+        "prefix": "hookfn",
+        "body": [
+            "local ${1:original}; $1 = hookfunction( ${2:target}, newcclosure( function( ... )",
+            "    ${0}",
+            "",
+            "    return $1( ... );",
+            "end ) );"
+        ],
+        "description": "wrap a closure and keep the original reachable through the returned handle"
+    },
+    "http request": {
+        "prefix": "req",
+        "body": [
+            "local function ${1:fetch}( ): string?",
+            "    local ok, response = pcall( request, {",
+            "        Url     = '${2:https://}',",
+            "        Method  = '${3|GET,POST,PUT|}',",
+            "        Headers = { [ 'content-type' ] = 'application/json' },",
+            "        Body    = '${4}',",
+            "    } );",
+            "",
+            "    if not ok or not response.Success then",
+            "        warn'request failed';",
+            "        return nil;",
+            "    end",
+            "",
+            "    return response.Body;",
+            "end",
+            "",
+            "${0}"
+        ],
+        "description": "network call wrapped in pcall with the success check done in one place"
+    },
+    "drawing object": {
+        "prefix": "draw",
+        "body": [
+            "const ${1:handle} = Drawing.new'${2|Line,Text,Image,Circle,Square,Triangle,Quad,Font,Shader|}';",
+            "      $1.${3|Visible,ZIndex,Transparency,Color,Position,Size,Text,Thickness,Filled,Outline,Center|} = ${4:value};",
+            "${0}"
+        ],
+        "description": "create a drawn overlay object, the class name picks which properties complete"
+    },
+    "drawing teardown": {
+        "prefix": "undraw",
+        "body": [
+            "${1:handle} : Destroy( );",
+            "cleardrawcache( );",
+            "${0}"
+        ],
+        "description": "a drawn object keeps living until it is destroyed, the cache wipe catches the rest"
+    },
+    "immediate paint": {
+        "prefix": "paint",
+        "body": [
+            "local ${1:paint} = DrawingImmediate.GetPaint( ${2|0,1,100,1000|} ) : Connect( function( )",
+            "    DrawingImmediate.${3|Text,Line,Circle,FilledCircle,Rectangle,FilledRectangle,Triangle,Quad|}( ${0} );",
+            "end );"
+        ],
+        "description": "per frame immediate draw, nothing persists so the geometry is issued every paint"
+    },
+    "render stepped": {
+        "prefix": "conn",
+        "body": [
+            "local ${1:name} = ${2:RunService}.RenderStepped : Connect( function( delta )",
+            "    ${0}",
+            "end );"
+        ],
+        "description": "frame bound connection, hold the handle so it can be disconnected"
+    },
+    "per player setup": {
+        "prefix": "padd",
+        "body": [
+            "const ${1:maids} = { };",
+            "",
+            "for _, player in ipairs( Players : GetPlayers( ) ) do",
+            "    $1[ player ] = Maid.new( );",
+            "    ${0}",
+            "end",
+            "",
+            "Players.PlayerAdded : Connect( function( player )",
+            "    $1[ player ] = Maid.new( );",
+            "end );",
+            "",
+            "Players.PlayerRemoving : Connect( function( player )",
+            "    local maid = $1[ player ];",
+            "",
+            "    if maid then",
+            "        maid : DoCleaning( );",
+            "        $1[ player ] = nil;",
+            "    end",
+            "end );"
+        ],
+        "description": "player lifecycle with one janitor per player"
+    },
+    "keybind": {
+        "prefix": "key",
+        "body": [
+            "local ${1:name} = ${2:UserInputService}.InputBegan : Connect( function( input, processed )",
+            "    if processed or input.KeyCode ~= Enum.KeyCode.${3:K} then",
+            "        return;",
+            "    end",
+            "",
+            "    ${0}",
+            "end );"
+        ],
+        "description": "toggle on a key that ignores the press when the chat box has focus"
+    },
+    "fail fast guard": {
+        "prefix": "guard",
+        "body": [
+            "if not ${1:condition} then",
+            "    error'${2:what has to be true here}';",
+            "end",
+            "${0}"
+        ],
+        "description": "validate at the boundary and stop there rather than passing nil downstream"
+    },
+    "quiet guard": {
+        "prefix": "early",
+        "body": [
+            "if ${1:condition} then",
+            "    return;",
+            "end",
+            "${0}"
+        ],
+        "description": "leave a function that cannot do its job yet"
+    },
+    "protected call": {
+        "prefix": "pc",
+        "body": [
+            "local ok, ${1:result} = pcall( ${2:call} );",
+            "",
+            "if not ok then",
+            "    warn( '${3:what failed}', $1 );",
+            "    return nil;",
+            "end",
+            "${0}"
+        ],
+        "description": "anything that crosses a boundary goes through pcall"
+    },
+    "weak cache": {
+        "prefix": "memo",
+        "body": [
+            "const ${1:cache} = setmetatable( { }, { __mode = 'k' } );",
+            "",
+            "local function ${2:get}( ${3:key} )",
+            "    local hit = $1[ $3 ];",
+            "",
+            "    if hit then",
+            "        return hit;",
+            "    end",
+            "",
+            "    local built = ${4:value};",
+            "    $1[ $3 ] = built;",
+            "",
+            "    return built;",
+            "end",
+            "",
+            "${0}"
+        ],
+        "description": "memoization that never keeps a dead instance alive"
+    },
+    "world to screen": {
+        "prefix": "w2s",
+        "body": [
+            "local position, onScreen = Camera : WorldToScreenViewport( ${1:part}.Position );",
+            "",
+            "if not onScreen then",
+            "    return;",
+            "end",
+            "${0}"
+        ],
+        "description": "viewport space matches the drawing coordinate system so no scaling step is needed"
+    },
+    "documentation block": {
+        "prefix": "doc",
+        "body": [
+            "--[=[",
+            "    ${1:why this exists or what breaks without it}",
+            "    @param ${2:name} ${3:what it is for}",
+            "    @return ${4:what comes back and when it is nil}",
+            "    @note: ${5:the trap a caller has to know}",
+            "]=]",
+            "${0}"
+        ],
+        "description": "block form so luau-lsp renders it in hover and in the completion popup"
+    },
+    "section header": {
+        "prefix": "sec",
+        "body": [
+            "--[=[ ${1:name} ]=]",
+            "",
+            "${0}"
+        ],
+        "description": "group the top of a file into readable blocks"
+    },
+    "script skeleton": {
+        "prefix": "file",
+        "body": [
+            "--[=[ fastcall builtins ]=]",
+            "",
+            "const taskWait = task.wait;",
+            "",
+            "--[=[ services ]=]",
+            "",
+            "const Players    = game : GetService'Players';",
+            "const RunService = game : GetService'RunService';",
+            "",
+            "--[=[ state ]=]",
+            "",
+            "const ${1:name} = ${2:value};",
+            "",
+            "--[=[ ${3:behaviour} ]=]",
+            "",
+            "${0}"
+        ],
+        "description": "start of a client script with the dependencies already pulled to the top"
+    },
+    "teardown registration": {
+        "prefix": "cleanup",
+        "body": [
+            "local ${1:maid} = Maid.new( );",
+            "",
+            "$1 : Give( function( )",
+            "    ${0}",
+            "end );"
+        ],
+        "description": "register teardown work so a reload does not stack duplicate listeners"
+    }
+}
