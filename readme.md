@@ -1,3 +1,5 @@
+[![visitors](https://gettrack.link/p/fk1tCEBc/badge.svg?label=visitors&color=brightgreen)](https://gettrack.link/stats/5eb6f354-d8c5-4e1e-afa2-e30e984f126a)
+
 # defs
 real nd volt definitions not checked
 
